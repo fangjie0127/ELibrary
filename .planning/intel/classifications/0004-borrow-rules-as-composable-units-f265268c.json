@@ -1,0 +1,13 @@
+{
+  "source_path": "/Users/jackfang/编程/ELibrary/docs/adr/0004-borrow-rules-as-composable-units.md",
+  "type": "ADR",
+  "confidence": "high",
+  "manifest_override": false,
+  "title": "借阅前置条件建模为可组合的规则",
+  "summary": "决定把借阅前置条件（在借上限、不得重复在借）各自实现为 BorrowRule，由 LoanService 按序短路执行。",
+  "scope": ["BorrowRule", "LoanService", "借阅前置条件", "在借上限", "重复在借", "领域异常 ErrorCode"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "Filename convention (docs/adr/0004-) plus Decision/Alternatives/Consequences structure → ADR. No frontmatter and no Status field in the source, so 'Accepted' cannot be confirmed; locked left false per rule."
+}

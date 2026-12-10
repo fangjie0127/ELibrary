@@ -1,0 +1,13 @@
+{
+  "source_path": "/Users/jackfang/编程/ELibrary/docs/adr/0003-loan-service-uses-book-repository.md",
+  "type": "ADR",
+  "confidence": "high",
+  "manifest_override": false,
+  "title": "借阅服务直接使用书目仓储",
+  "summary": "LoanService depends directly on BookRepository to flip copy state, deliberately deviating from the package-boundary convention.",
+  "scope": ["LoanService", "BookRepository", "Book aggregate", "Book.lendCopy()", "package boundaries", "borrowing"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "Strong ADR signals (docs/adr/ path, 0003- numbering, single decision with rationale and stated consequences). No Status frontmatter or Status line present, so 'Accepted' cannot be confirmed; locked set to false per rule that only Accepted ADRs are locked."
+}

@@ -1,0 +1,31 @@
+{
+  "source_path": "/Users/jackfang/编程/ELibrary/spec/电子图书馆服务-20261210-1955.md",
+  "type": "SPEC",
+  "confidence": "high",
+  "manifest_override": false,
+  "title": "电子图书馆服务 — 规格说明",
+  "summary": "电子图书馆借阅服务的实现规格：领域模型、借阅规则与并发、REST API、错误码映射、包结构、测试策略与扩展点。",
+  "scope": [
+    "Book",
+    "BookCopy",
+    "Loan",
+    "Availability",
+    "REST API /api/v1",
+    "borrowing rules",
+    "concurrency locking",
+    "ProblemDetail error handling",
+    "ErrorCode mapping",
+    "package structure",
+    "test strategy",
+    "seed data"
+  ],
+  "cross_refs": [
+    "GLOSSARY.md",
+    "docs/adr/0001-0003",
+    "docs/adr/0001",
+    "docs/adr/0004"
+  ],
+  "locked": false,
+  "precedence": null,
+  "notes": "Path under spec/ plus title 规格说明 and dominant SPEC content (endpoint list, error-code→HTTP table, domain model, package layout) → SPEC. Competing signal: a 30-item 用户故事 section (PRD hallmark) is present but serves as requirement input to the spec; SPEC outranks PRD under the ambiguity rule. Doc is a GSD-style spec artifact, not a decision record: locked=false."
+}

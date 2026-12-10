@@ -1,0 +1,13 @@
+{
+  "source_path": "/Users/jackfang/编程/ELibrary/docs/adr/0001-book-copies-as-entities.md",
+  "type": "ADR",
+  "confidence": "high",
+  "manifest_override": false,
+  "title": "把副本建模为 Book 聚合内的实体",
+  "summary": "决定将 BookCopy 建模为 Book 聚合内实体，availableCopies 由副本状态数出而非存储，并记录两条被否方案。",
+  "scope": ["Book 聚合", "BookCopy", "availableCopies", "Loan 仓储", "借阅不变式", "对外 API 的副本身份"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "Path docs/adr/ 与 0001- 编号给出强 ADR 信号，内容为单一决策加被否方案与代价，判定 ADR 无疑。但文档无 YAML frontmatter 也无 Status 行，无法确认 Accepted，故 locked 置 false（不臆造 Accepted 状态）；若确认已采纳，synthesizer 应按锁定决策处理。"
+}

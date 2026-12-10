@@ -1,0 +1,20 @@
+{
+  "source_path": "/Users/jackfang/编程/ELibrary/docs/adr/0002-global-lock-for-borrow-and-return.md",
+  "type": "ADR",
+  "confidence": "high",
+  "manifest_override": false,
+  "title": "借阅与归还用一把全局锁保护",
+  "summary": "决定借阅与归还共用借阅应用服务持有的同一把 ReentrantLock，以保证不超借等不变式原子成立。",
+  "scope": [
+    "借阅 (borrow)",
+    "归还 (return)",
+    "ReentrantLock 全局锁",
+    "不变式 (不超借、会员上限、同一书目唯一在借记录)",
+    "并发控制策略",
+    "LoanApplicationService"
+  ],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "路径 docs/adr/ 与 0002- 编号构成强 ADR 信号，正文为「决策 + 备选方案（按书加锁、ConcurrentHashMap.compute）+ 后果」结构，类型判断无疑义。但文件无 frontmatter、无 Status 字段，故按「源缺失即标记缺失」规则取 locked=false；正文以现在时陈述已落地的实现且无 Proposed/Draft 标记，若 ADR 索引显示 Accepted，可由 synthesizer 升级为 locked。"
+}
