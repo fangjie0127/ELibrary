@@ -1,6 +1,13 @@
 ---
-gsd_state_version: '1.0'
+gsd_state_version: "1.0"
+current_phase: 1
+current_phase_name: 基座与错误契约
 status: planning
+stopped_at: 四份规划文档已写入（PROJECT / REQUIREMENTS / ROADMAP / STATE），等待评审后进入 `/gsd-plan-phase 1`
+last_updated: "2026-12-10T12:43:17.540Z"
+last_activity: 2026-12-10
+last_activity_desc: 由 `/gsd-ingest-docs` 的 intel 合成 PROJECT / REQUIREMENTS / ROADMAP / STATE
+state_head: c44882f3a33fd69ad45a84139e2befe1b4b11039
 progress:
   total_phases: 5
   completed_phases: 0
@@ -23,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 Phase: 1 of 5 (基座与错误契约)
 Plan: 0 of 0 in current phase
 Status: Ready to plan
-Last activity: 2026-12-10 — 由 `/gsd-ingest-docs` 的 intel 合成 PROJECT / REQUIREMENTS / ROADMAP / STATE
+Last activity: 2026-12-10 - Completed quick task 261210-sm4: 公共基础：错误码、统一异常、分页与配置
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -74,6 +81,12 @@ None yet.
 - 仓库零提交历史：Phase 1 应先做一次初始提交（骨架 + 文档），否则一次失败的实现尝试无法回滚
 - `README.md`（220 行）当前描述的是目标行为，实现完成前它就是"功能已交付"的假陈述 — Phase 5 收口，
   若中途暂停需按 `CONCERNS.md` 的建议加状态横幅
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261210-sm4 | 公共基础：错误码、统一异常、分页与配置 | 2026-12-10 | c44882f | [261210-sm4-common-error-config](./quick/261210-sm4-common-error-config/) |
 
 ## Deferred Items
 
