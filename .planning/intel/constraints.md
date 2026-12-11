@@ -69,6 +69,8 @@
   新增 `spring-boot-starter-validation`；DTO 上加约束，校验失败由一个处理器统一映射。
   新增 `archunit-junit5` 测试依赖：一个 ArchUnit 测试断言依赖方向——`domain` 不依赖 Spring 与 web 包、`common.error` 不依赖 `common.web`、Controller 不直接使用 Repository。约定被违反时构建失败，而不是等评审发现。
   两项新增依赖的理由均为"约定要能被构建验证"，需在 README 的取舍部分说明。
+  *2026-12-11 校正*：实际只引入了 `archunit-junit5`。validation 被撤销（无请求体、上限来自配置），
+  校验留在 `BookQueryService` 与 `LoanService.requireMemberId`；理由见 README「设计取舍」。
 
 ## 测试策略
 - source: spec/电子图书馆服务-20261210-1955.md（「测试决策」段）
@@ -76,6 +78,9 @@
 - content:
   只断言外部可观察行为：HTTP 上的状态码与响应体，或聚合操作的结果。不读私有字段，不断言"某个方法被调用过"。
   接缝 1（主接缝）—— HTTP：每个 Controller 用 `@WebMvcTest` + `MockMvc`，外加一个 `@SpringBootTest` 端到端流程（浏览 → 借 → 查在借 → 还 → 再借）。
+  *2026-12-11 校正*：实际未用 `@WebMvcTest` 切片，改用 `MockMvcBuilders.standaloneSetup` 接真实
+  service 与内存仓储（切片需要 mock，而项目不用 Mockito）；端到端用 `@SpringBootTest` +
+  `webAppContextSetup`。分层与断言范围不变。
   接缝 2 —— 聚合 API（纯 JUnit）：副本选取顺序、归还后恢复可借、拒绝二次归还；借阅应用服务在接缝 2 上用内存仓储测试。
   一个并发测试：十个线程同时借最后一本副本，恰好一个成功。这是锁确实起作用的唯一证据，不可省。
   例外：一个 ArchUnit 测试断言包依赖方向（测结构而非行为）。

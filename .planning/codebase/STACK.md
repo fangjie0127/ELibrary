@@ -1,21 +1,21 @@
 # Technology Stack
 
 **Analysis Date:** 2026-12-10
+**Corrected:** 2026-12-11
 
 ## 实现现状（先读这一段）
 
-技术栈已经确定，但**业务代码尚未存在**。当前 `src/` 下只有两个文件：
+技术栈已定，**业务代码已全部落地**：五个功能实现完毕，`./mvnw test` 全绿（19 个测试类、119 个用例）。
+本文中的版本号来自实际解析的依赖树（`./mvnw dependency:tree`），配置项来自
+`src/main/resources/application.properties`。
 
-- `src/main/java/com/example/elibrary/ELibraryApplication.java`（`@SpringBootApplication` + `main`）
-- `src/test/java/com/example/elibrary/ELibraryApplicationTests.java`（`@SpringBootTest` 的 `contextLoads`）
+与原文的两点差异：
 
-`README.md`、`spec/电子图书馆服务-20261210-1955.md`、`docs/adr/0001`–`0003` 描述的是**目标设计**
-（Book / BookCopy / Loan 聚合、`/api/v1` 接口、`ProblemDetail` 错误体、全局 `ReentrantLock`），
-不是既有实现。`git log` 显示 `main` 分支还没有任何 commit。
-
-规划与实现时，请把业务代码当作**全新编写**，不要假设任何 `book/`、`loan/`、`common/` 包已存在。
-本文档因此区分两类信息：**已落地**（`pom.xml`、`application.properties` 等真实文件）与
-**已规划**（README/spec 中声明但代码与依赖里还没有）。
+- **`spring-boot-starter-validation` 最终没有引入**。原计划加它并在 DTO 上写 `@Valid`，落地时撤销：
+  API 没有请求体，分页上限来自配置（注解参数必须是编译期常量），校验只能留在 `BookQueryService`。
+  理由已写进 README「设计取舍」。因此 `VALIDATION_FAILED` 由应用服务与
+  `GlobalExceptionHandler.handleTypeMismatch` 产生。
+- 新增了 `archunit-junit5`（test scope），只用于 `ArchitectureTest` 的三条包依赖规则。
 
 ## Languages
 
@@ -38,7 +38,7 @@
 - JVM 25（JDK 25.0.1，`java.version=25`）
 - 内嵌 **Tomcat 11.0.27**（`org.apache.tomcat.embed:tomcat-embed-core`，由
   `spring-boot-starter-tomcat` 引入），Servlet 栈而非 Reactive 栈
-- 默认监听 `http://localhost:8080`，端口未在配置中覆盖
+- 监听 `http://localhost:8080`，由 `application.properties` 的 `server.port=8080` 显式指定
 
 **Package Manager:**
 - Maven **3.10.2**，通过 Maven Wrapper 调用：`./mvnw` / `mvnw.cmd`
@@ -94,7 +94,7 @@
 **明确不存在（不要去找）：**
 - `spring-boot-starter-data-jpa`、JDBC 驱动、H2/Postgres/MySQL —— 无数据库
 - `spring-boot-starter-security` —— 无认证框架
-- `spring-boot-starter-validation` —— **见下方风险项**
+- `spring-boot-starter-validation` —— **有意不引入**，见下方风险项
 - `spring-boot-starter-actuator`、`micrometer-registry-*` —— 无可观测性端点
 - Flyway / Liquibase —— 无迁移工具（无 schema 可言）
 - Redis / Kafka / RabbitMQ 客户端
@@ -102,11 +102,12 @@
 
 ## Configuration
 
-**Environment:**
-- 单一配置文件：`src/main/resources/application.properties`，当前内容只有一行
-  `spring.application.name=ELibrary`
-- 无 profile 专属文件（无 `application-dev.properties` 等）、无 YAML、无 `.env`、无配置中心
-- 无必需环境变量；`src/main/resources/` 下没有任何密钥文件
+**Configuration:**
+- 主配置：`src/main/resources/application.properties`——应用名、`server.port=8080`、`library.loan.max-active`、
+  `library.loan.period`、`library.page.default-size`、`library.page.max-size`
+- 测试配置：`src/test/resources/application.properties`（`spring.profiles.active=test`）与
+  `application-test.properties`（同样的 `library.*` 取值，不含 `server.port`）
+- 无 YAML、无 `.env`、无配置中心；`src/main/resources/` 下没有任何密钥文件
 
 **Build:**
 - `pom.xml` —— 唯一构建描述，groupId `com.example`、artifactId `ELibrary`、version `0.0.1-SNAPSHOT`、
@@ -115,30 +116,33 @@
 - `mvnw` / `mvnw.cmd` —— `.gitattributes` 强制 `mvnw` 用 LF、`*.cmd` 用 CRLF，改动这两个文件时
   不要换行符归一化
 
-**已规划但尚未落地的配置项**（见 `README.md`「业务假设」与 `spec/`「借阅规则」）：
-- `library.loan.max-active` —— 每位会员在借上限，默认 5
-- `library.loan.period` —— 借期，默认 14 天（`dueAt = borrowedAt + 14d`）
+**业务配置项（已落地）**：
+- `library.loan.max-active` —— 每位会员在借上限，当前值 5
+- `library.loan.period` —— 借期，当前值 `P14D`；只接受天数，含月/年的值在启动时被拒绝
+- `library.page.default-size` / `library.page.max-size` —— 分页默认 20、上限 100
+- `server.port` —— 8080
 
-实现时请用 `@ConfigurationProperties` 绑定（`library.loan.*`），不要用散落的 `@Value`，也不要写成
-常量——spec 明确要求"两者都是配置项，不是常量"。
+绑定用 `@ConfigurationProperties`（`LibraryProperties`，纯 record，无 `@DefaultValue`），
+默认值只在 properties 里；缺配置就在启动时失败，不静默回退。
 
 ## 依赖引入策略（来自 `AGENTS.md`）
 
-这是一个 4–6 小时的后端 take-home，技术选型本身就是评估项。约束是硬的：
+这是一个后端 take-home，技术选型本身就是评估项。约束是硬的：
 
 - **禁止**引入数据库 / JPA / Redis / 消息队列 / Spring Security / 登录体系
 - 存储用进程内存（`ConcurrentHashMap` 或加锁集合），重启即丢是**有意**的范围控制
 - 确需新增依赖时，必须在 `README.md` 的「设计取舍」里写明原因
-- 唯一被批准的新增依赖是 `spring-boot-starter-validation`（见下）
+- 实际新增的只有 `archunit-junit5`（test scope，用于包依赖断言）；`spring-boot-starter-validation`
+  规划过但**有意未引入**（见下）
 
 ## 版本风险与注意事项
 
-**`spring-boot-starter-validation` 尚未加入 `pom.xml`。**
-`README.md`「技术栈」把 validation 列为"唯一新增依赖"，spec 也要求"新增
-`spring-boot-starter-validation`；DTO 上加约束"，但当前 `pom.xml` 只有 `web`、`devtools`、
-`lombok`、`test`。后果：`jakarta.validation` 与 Hibernate Validator **都不在 classpath 上**，
-现在写 `@Valid` / `@NotBlank` 会直接编译失败。实施校验前必须先加这条依赖，否则
-`VALIDATION_FAILED` 这条错误码无法产生。
+**`spring-boot-starter-validation` 有意未引入。**
+`jakarta.validation` 与 Hibernate Validator 都不在 classpath 上，写 `@Valid` / `@NotBlank` 会编译失败。
+这不是遗漏：本 API 没有请求体，入参只有查询参数与 `X-Member-Id`；分页上限来自配置，注解参数必须是
+编译期常量，绑不上配置值。要满足"上限可配"，校验只能留在 `BookQueryService` 一处。
+`VALIDATION_FAILED`(400) 由 `BookQueryService.resolvePage/resolveSize` 与
+`GlobalExceptionHandler.handleTypeMismatch` 产生。不要重新加回该依赖。
 
 **Jackson 3 而非 Jackson 2。**
 `tools.jackson.core:jackson-databind:3.1.8` 的包名是 `tools.jackson.*`；注解仍是
@@ -165,7 +169,7 @@ Spring Boot 4 中常用 `JsonMapper`）。不确定时优先靠 `ProblemDetail` 
 ./mvnw spring-boot:run                 # 本地启动，默认 http://localhost:8080
 ./mvnw test                            # 全部测试（提交前必须全绿）
 ./mvnw test -Dtest=LoanServiceTest     # 单个测试类
-./mvnw test -Dtest=LoanServiceTest#shouldRejectBorrowWhenLimitReached
+./mvnw test -Dtest=LoanServiceTest#shouldRejectSixthLoanWhenLimitReached
 ./mvnw -q -DskipTests package          # 打包 → target/ELibrary-0.0.1-SNAPSHOT.jar
 ./mvnw dependency:tree                 # 排查实际解析到的依赖版本
 java -jar target/ELibrary-0.0.1-SNAPSHOT.jar   # 以可执行 jar 运行
@@ -185,8 +189,8 @@ java -jar target/ELibrary-0.0.1-SNAPSHOT.jar   # 以可执行 jar 运行
 - 交付形态是本地运行的可执行 jar（`./mvnw package` → `java -jar`），没有容器化产物：
   仓库中**没有** `Dockerfile`、`docker-compose.yml`、`k8s/` 清单
 - 无外部依赖意味着单进程自足：不需要数据库连接串、不需要消息中间件、不需要对象存储
-- 数据全在堆内存，进程重启即回到种子数据；多实例部署会各自持有一份互不可见的库存——
-  这是 take-home 场景下的已知限制，已在 README「业务假设」第 8 条记录
+- 数据全在堆内存，进程重启即回到种子数据；多实例部署会各自持有一份互不可见的数据——
+  这是 take-home 场景下的已知限制，已在 README「业务假设」第 8、9 条记录
 
 ---
 

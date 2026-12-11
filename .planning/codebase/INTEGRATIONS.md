@@ -1,6 +1,7 @@
 # External Integrations
 
 **Analysis Date:** 2026-12-10
+**Corrected:** 2026-12-11
 
 ## 结论摘要
 
@@ -10,9 +11,7 @@
 唯一跨越进程边界的东西是**入站 HTTP**：客户端（`curl`、评审者、未来的前端）通过
 `/api/v1/*` 调用它，服务本身从不向外发起网络请求。
 
-与 `STACK.md` 相同的前提：业务代码尚未存在（`src/` 下只有 `ELibraryApplication.java` 与一个
-`contextLoads` 测试），下文"已规划"的接口与行为来自 `README.md`、
-`spec/电子图书馆服务-20261210-1955.md`、`docs/adr/0001`–`0003`，不是既有实现。
+v1 已交付（五个功能、119 个测试用例全绿）。下文描述的是**已实现**的接口与行为，不再是计划。
 
 ## APIs & External Services
 
@@ -23,12 +22,12 @@
 
 **入站 HTTP 契约（唯一的外部接口）：**
 - 基础路径 `/api/v1`，REST + JSON，资源名用复数
-- 端口 `8080`（Spring Boot 默认，未覆盖）
+- 端口 `8080`（`application.properties` 的 `server.port` 显式指定）
 - 无 CORS 配置（无 `@CrossOrigin`、无 `WebMvcConfigurer`）；`curl` 与同源调用不受影响，
   浏览器跨域调用需要先补配置
 - 无 API 网关、无反向代理、无 TLS 终止——纯 HTTP 本地服务
 
-已规划的端点（来自 `README.md`「API」与 spec「API」）：
+已实现的端点（`BookController` / `LoanController`）：
 
 | 方法 | 路径 | 身份来源 | 成功状态 |
 |---|---|---|---|
@@ -38,7 +37,7 @@
 | POST | `/api/v1/loans/{loanId}/return` | `X-Member-Id` 头 | 200 |
 | GET | `/api/v1/loans` | `X-Member-Id` 头 | 200 |
 
-已规划的错误契约：RFC 9457 `ProblemDetail`（`type`/`title`/`status`/`detail`/`instance`）外加两个
+错误契约：RFC 9457 `ProblemDetail`（`type`/`title`/`status`/`detail`/`instance`）外加两个
 扩展字段 `code` 与 `timestamp`；错误码 `BOOK_NOT_FOUND`、`LOAN_NOT_FOUND`、`BOOK_NOT_AVAILABLE`、
 `LOAN_LIMIT_REACHED`、`DUPLICATE_ACTIVE_LOAN`、`LOAN_ALREADY_RETURNED`、`LOAN_NOT_OWNED`、
 `INVALID_MEMBER_ID`、`VALIDATION_FAILED`。这是本服务对外的稳定契约，改动等同破坏客户端。
@@ -50,8 +49,8 @@
 - 连接串、schema、迁移脚本（Flyway/Liquibase）均不存在，`src/main/resources/` 下只有
   `application.properties`
 
-**已规划的存储形态：进程内存**
-- 仓储是「接口 + 内存实现」，底层用 `ConcurrentHashMap`（README「技术栈」）
+**存储形态：进程内存（已实现）**
+- 仓储是「接口 + 内存实现」，底层用 `ConcurrentHashMap`；存取独立副本（ADR-0005）
 - 数据生命周期等于进程生命周期：重启后回到种子数据，不落盘
 - 没有持久化 = 没有备份、没有迁移、没有跨实例共享。多实例部署时每个实例各持一份库存，
   彼此不可见——README「业务假设」第 8 条已把这条写成有意的范围控制
@@ -65,12 +64,10 @@
 - 无。没有 Redis / Caffeine / Ehcache，也没有 Spring Cache 抽象（无 `@EnableCaching`）
 - 唯一"缓存"是堆内存里的集合本身
 
-**Seed Data（已规划）：**
-- 启动时由非测试环境的 seeder 载入 8–10 本真实书目，每本 1–3 个副本，其中至少一本
-  `category` 为期刊；**不预置任何借阅**
-- 因为没有数据库，种子数据必须写在代码里（一个 `@Component` 或 `@Configuration` 里的
-  seeder），不存在 `data.sql` / `import.sql` 这种路径
-- 测试环境不应被 seeder 污染，需用 profile 或 `@ConditionalOnProperty` 隔离
+**Seed Data（已实现）：**
+- 启动时由 `BookSeeder`（`@Profile("!test")`）载入 9 本真实书目，每本 1–3 个副本，其中两本
+  `category` 为 `Periodicals`；**不预置任何借阅**。仓储已有数据时跳过，重复启动不会重复插入
+- 因为没有数据库，种子数据写在代码里；测试 profile 不加载 seeder
 
 ## Authentication & Identity
 
@@ -78,7 +75,7 @@
 - **无。** 没有 `spring-boot-starter-security`，没有 OAuth2、OIDC、JWT、Session、API key 体系
 - 没有 `Member` 实体，没有用户表，没有登录/注册端点
 
-**已规划的实现方式（模拟身份）：**
+**实现方式（模拟身份，已实现）：**
 - 会员身份来自请求头 **`X-Member-Id`**，非空即视为有效会员，**不校验其存在性**
   （因为不存在 Member 实体）——README「业务假设」第 1 条
 - 缺失或为空 → `400 INVALID_MEMBER_ID`。这里刻意不用 `401`：没有可"未授权"的认证方案
@@ -119,9 +116,9 @@
 
 **Required env vars:**
 - **无。** 服务启动不需要任何环境变量、不需要数据库连接串、不需要 API key
-- `src/main/resources/application.properties` 只有 `spring.application.name=ELibrary`
-- 已规划的业务配置项（`library.loan.max-active`、`library.loan.period`）应通过
-  `application.properties` + `@ConfigurationProperties` 提供，而不是环境变量
+- `src/main/resources/application.properties` 含应用名、`server.port` 与 `library.*` 业务配置
+- 业务配置项通过 `@ConfigurationProperties`（`LibraryProperties`）绑定，默认值只在 properties 里；
+  可用 profile、环境变量或命令行参数覆盖
 
 **Secrets location:**
 - 不存在密钥。没有 `.env`、没有 `credentials.*`、没有证书/私钥文件、没有 `.npmrc` 类凭据
@@ -151,8 +148,8 @@
 这一步在 ADR-0002 的「后果」里已写明。
 
 **没有任何外部依赖 = 测试不需要替身。**
-没有 WireMock、没有 Testcontainers、没有嵌入式数据库要起。测试可以直接 `@SpringBootTest`
-起完整上下文，或 `@WebMvcTest` 只起 web 层——见 `TESTING.md`（若已生成）。
+没有 WireMock、没有 Testcontainers、没有嵌入式数据库要起。测试用真实 service + 内存仓储：
+Controller 用 `MockMvc` standalone，端到端用 `@SpringBootTest` + `webAppContextSetup`——见 `TESTING.md`。
 
 ---
 

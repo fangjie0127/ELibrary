@@ -1,5 +1,15 @@
 ## Conflict Detection Report
 
+> **后续处置（2026-12-11，按真实代码校正）**
+>
+> | 项 | 状态 | 证据 |
+> |---|---|---|
+> | WARNING 1 · 错误码映射 `Map` vs `switch` | **已解决** | `spec` 第 108 行已改为"穷尽 `switch`，不是 `Map`"；实现是 `GlobalExceptionHandler.statusOf`，无 `default` |
+> | WARNING 2 · ADR 无 `Status` | **未解决** | `docs/adr/0001`–`0005` 仍无 `Status` 行；五条决策均已按 ADR 实现 |
+> | WARNING 3 · `GLOSSARY.md` 未 ingest | **部分解决** | 术语与禁用词已写进 `AGENTS.md` 的「领域词汇」，`README.md` 引用 `GLOSSARY.md`；ingest 未重跑 |
+>
+> 原文保留在下方，作为当时的检测记录。
+
 ### BLOCKERS (0)
 
 （无。未发现 LOCKED 决策互相矛盾、无环引用、无 UNKNOWN 或低置信度文档——5 份文档全部以 high confidence 分类。）

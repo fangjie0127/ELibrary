@@ -11,21 +11,21 @@ API 段派生，验收标准逐条对应其端点定义、借阅规则与错误�
 
 ### Book 查询
 
-- [ ] **REQ-browse-books**: 读者可以列出馆内书目并分页浏览，按关键字在书名、作者、ISBN 中做不区分大小写的
+- [x] **REQ-browse-books**: 读者可以列出馆内书目并分页浏览，按关键字在书名、作者、ISBN 中做不区分大小写的
   搜索；每条书目展示总副本数与可借副本数，以便一眼判断能不能借
-- [ ] **REQ-book-detail**: 读者可以打开某本书的详情，读到简介，并看到每本副本及其状态，以便在决定前看清
+- [x] **REQ-book-detail**: 读者可以打开某本书的详情，读到简介，并看到每本副本及其状态，以便在决定前看清
   到底有几本在外面
 
 ### Loan 写入
 
-- [ ] **REQ-borrow-book**: 读者可以在一次请求中借出某书目的一本副本，响应告知拿到的是哪一本副本、什么时候
+- [x] **REQ-borrow-book**: 读者可以在一次请求中借出某书目的一本副本，响应告知拿到的是哪一本副本、什么时候
   到期；所有副本借出、达到上限、重复借同一书目时都被明确告知原因
-- [ ] **REQ-return-loan**: 读者通过引用借阅记录来归还，以便"还的是哪一本"没有歧义；归还后该副本立刻恢复
+- [x] **REQ-return-loan**: 读者通过引用借阅记录来归还，以便"还的是哪一本"没有歧义；归还后该副本立刻恢复
   可借，且归还别人的借阅记录或重复归还会被拒绝
 
 ### Loan 查询
 
-- [ ] **REQ-my-loans**: 读者一次请求看到自己当前持有的全部借阅，含书名与到期日，以便决定先还哪本；已归还
+- [x] **REQ-my-loans**: 读者一次请求看到自己当前持有的全部借阅，含书名与到期日，以便决定先还哪本；已归还
   的借阅从该列表中消失，以便它反映真正持有的东西
 
 ## v2 Requirements
@@ -67,11 +67,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REQ-browse-books | Phase 2 | Pending |
-| REQ-book-detail | Phase 2 | Pending |
-| REQ-borrow-book | Phase 3 | Pending |
-| REQ-return-loan | Phase 4 | Pending |
-| REQ-my-loans | Phase 4 | Pending |
+| REQ-browse-books | Phase 2 | Complete |
+| REQ-book-detail | Phase 2 | Complete |
+| REQ-borrow-book | Phase 3 | Complete |
+| REQ-return-loan | Phase 4 | Complete |
+| REQ-my-loans | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 5 total
@@ -80,4 +80,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-10*
-*Last updated: 2026-12-10 after roadmap creation*
+*Last updated: 2026-12-11 after v1 delivery（5 条需求全部验证）*

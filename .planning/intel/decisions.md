@@ -1,8 +1,11 @@
 # Decisions
 
-> 状态说明：4 个 ADR 源文件均无 YAML frontmatter、无 `Status` 行，`docs/adr/` 下也没有索引文件，
+> 状态说明：ingest 时 4 个 ADR 源文件均无 YAML frontmatter、无 `Status` 行，`docs/adr/` 下也没有索引文件，
 > 因此 `status` 一律记为 `proposed`（源缺失即标记缺失，未臆造 `Accepted`）。若这些决策实际已采纳，
 > 请补 `Status` 后重跑 ingest —— 届时它们应按锁定决策处理。
+>
+> **2026-12-11 校正**：实现期新增了 ADR-0005（仓储交出独立副本），已补在文末；五个 ADR 至今仍无
+> `Status` 行。五条决策均已在代码中落地（见 `../../PROJECT.md` 的 Key Decisions 表）。
 
 ## ADR-0001: 把副本建模为 Book 聚合内的实体
 - source: docs/adr/0001-book-copies-as-entities.md
@@ -27,3 +30,9 @@
 - status: proposed (源无 Status 字段)
 - decision: 按会员的规则——在借上限、同一书目不得重复在借——各自实现为 `BorrowRule`，由 `LoanService` 持有一个按顺序执行的列表。每条规则只读，通过则返回、不通过则抛携带 `ErrorCode` 的领域异常；所有状态变更发生在全部规则通过之后。
 - scope: BorrowRule、LoanService、借阅前置条件、在借上限、重复在借、领域异常 ErrorCode
+
+## ADR-0005: 仓储交出独立副本，保存才生效
+- source: docs/adr/0005-repositories-hand-out-copies.md
+- status: proposed (源无 Status 字段)
+- decision: 两个内存仓储的 `save` 存一份 `Book.copy()` / `Loan.copy()`，查询返回另一份副本；"改了对象"不等于"存了对象"，只有显式 `save` 才生效。这条规则是为未来的 SQL 实现挑的，不是内存实现的技术细节。
+- scope: InMemoryBookRepository、InMemoryLoanRepository、Book.copy()、Loan.copy()、LoanService 的保存路径、切库行为

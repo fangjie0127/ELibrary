@@ -1,319 +1,136 @@
 # Testing Patterns
 
 **Analysis Date:** 2026-12-10
+**Corrected:** 2026-12-11（原文描述的是"只有一个 contextLoads"时的计划；本文改为实际测试结构）
 
-## 代码现状（读本文前必读）
+## 代码现状
 
-仓库当前**只有一个测试**，即 Spring Initializr 生成的 context 加载测试：
-
-```java
-// src/test/java/com/example/elibrary/ELibraryApplicationTests.java
-@SpringBootTest
-class ELibraryApplicationTests {
-
-    @Test
-    void contextLoads() {
-    }
-
-}
-```
-
-没有任何领域单测、Controller 测试、端到端测试或测试夹具。`README.md:206-220` 与
-`spec/电子图书馆服务-20261210-1955.md` 的「测试决策」章节描述了完整的测试策略，但**尚无一行对应代码**。
-本文因此分两部分：已约定的目标策略（可执行规范），以及实现时必须补齐的具体缺口。
+19 个测试类、119 个用例（116 个 `@Test` + 3 条 ArchUnit 规则），`./mvnw test` 全绿，0 失败 0 跳过。
+测试全部通过真实对象装配：**没有 Mockito、没有 `@MockitoBean`、没有 `@WebMvcTest` 切片**。
 
 ## Test Framework
 
 **Runner:**
-- JUnit 5（Jupiter），由 `spring-boot-starter-test` 传递引入，版本由父 POM `spring-boot-starter-parent:4.2.0` 统一管理
-- `pom.xml` 未覆盖任何测试相关版本，也未配置 `maven-surefire-plugin`
-- 配置：无独立测试配置文件（无 `src/test/resources/`），测试直接用 `src/main/resources/application.properties`
+- JUnit Jupiter（经 `spring-boot-starter-test`，版本由 Boot BOM 管理）
+- `pom.xml` 未覆盖测试版本，未单独配置 surefire
 
-**Assertion Library:**
-- AssertJ（`assertThat`、`assertThatThrownBy`、`assertThatCode`），随 starter 提供
-- MockMvc 的 `MockMvcResultMatchers`（`status()`、`jsonPath()`、`header()`）用于 HTTP 断言
+**Assertion:**
+- AssertJ（`assertThat`、`assertThatThrownBy`）
+- MockMvc 的 `MockMvcResultMatchers`（`status()`、`jsonPath()`、`header()`）
+- `com.jayway.jsonpath.JsonPath` 读取响应里的 `loanId` 等动态值
 
-**Mocking:**
-- Mockito 随 starter 提供；**本项目的策略是尽量不用**（见「Mocking」）
+**Mocking:** 不使用。需要协作者时用真实内存仓储或真实服务。
 
 **Run Commands:**
 ```bash
-./mvnw test                                    # 全部测试（提交前必须全绿，AGENTS.md 交付清单）
+./mvnw test                                    # 全部测试（提交前必须全绿）
 ./mvnw test -Dtest=LoanServiceTest             # 单个测试类
-./mvnw test -Dtest=LoanServiceTest#shouldRejectBorrowWhenLimitReached   # 单个方法
+./mvnw test -Dtest=LoanServiceTest#shouldRejectSixthLoanWhenLimitReached
 ./mvnw -q -DskipTests package                  # 打包，跳过测试
 ```
 
-**Coverage tooling:** 未配置。`pom.xml` 中没有 JaCoCo 或任何覆盖率插件，因此**当前无法生成覆盖率报告**。
-spec 明确「不设覆盖率目标」，见「Coverage」。
+**Coverage:** 未配置 JaCoCo，也不设覆盖率目标（spec 明确不设）。
+
+## Test Configuration
+
+- `src/test/resources/application.properties` 只有两行：`spring.application.name=ELibrary` 与
+  `spring.profiles.active=test`。因此**每个测试都跑在 `test` profile 下，测试类不需要 `@ActiveProfiles`**
+- 该文件会覆盖 `src/main/resources/application.properties`（同名资源，test-classes 优先），
+  所以测试环境没有 `server.port`，也不需要
+- `src/test/resources/application-test.properties` 提供 `library.*` 取值（上限 5、借期 P14D、
+  页大小 20/100）
+- `BookSeeder` 是 `@Profile("!test")`，测试里书目库初始为空；`BookSeederProfileTest` 断言了这一点
 
 ## Test File Organization
 
-**Location:**
-- 与主代码同包镜像：`src/test/java/com/example/elibrary/<feature>/...`
-- 当前仅有 `src/test/java/com/example/elibrary/ELibraryApplicationTests.java`
-- 不建 `src/test/resources/`，除非后续需要测试专用 `application.properties`（目前不需要）
-
-**Naming:**
-- 被测类型 + `Test`：`BookTest`、`LoanTest`、`LoanServiceTest`、`BookControllerTest`、`LoanControllerTest`
-- 端到端测试保留 `ELibraryApplicationTests`（`@SpringBootTest` 全流程）
-- 并发测试单独成类：`LoanConcurrencyTest`，便于单独运行与观察
-- 方法名 `shouldXxxWhenYyy`（`AGENTS.md`「测试策略」、spec「测试决策」）
-
-**Structure（实现后应形成的布局）:**
 ```text
 src/test/java/com/example/elibrary/
-├── ELibraryApplicationTests.java        # @SpringBootTest 端到端：浏览 → 借 → 查在借 → 还 → 再借
+├── ELibraryApplicationTests.java        # 上下文加载 + 配置绑定（2 个用例）
+├── LibraryFlowIntegrationTest.java      # 端到端：浏览 → 借 → 查在借 → 还 → 再借
+├── ArchitectureTest.java                # 3 条 ArchUnit 规则
 ├── book/
-│   ├── domain/BookTest.java             # 副本选取顺序、无可借拒绝、归还后恢复
-│   └── web/BookControllerTest.java      # @WebMvcTest + MockMvc：分页、过滤、详情、400
-└── loan/
-    ├── domain/LoanTest.java             # 状态迁移、二次归还拒绝
-    ├── application/LoanServiceTest.java # 上限、重复书目、归属、并发
-    └── web/LoanControllerTest.java      # 201 + Location、409 错误体、缺头 400
+│   ├── domain/BookTest.java             # 10 个用例
+│   ├── application/BookQueryServiceTest.java
+│   ├── infrastructure/InMemoryBookRepositoryTest.java
+│   ├── infrastructure/BookSeederTest.java
+│   ├── infrastructure/BookSeederProfileTest.java
+│   └── web/BookControllerTest.java
+├── loan/
+│   ├── domain/LoanTest.java
+│   ├── application/LoanServiceTest.java
+│   ├── application/BorrowRuleTest.java
+│   ├── application/BorrowRuleOrderTest.java
+│   ├── application/BorrowConcurrencyTest.java
+│   ├── infrastructure/InMemoryLoanRepositoryTest.java
+│   └── web/LoanControllerTest.java
+└── common/
+    ├── CommonConfigTest.java
+    ├── web/GlobalExceptionHandlerTest.java
+    └── web/PageResponseTest.java
 ```
+
+命名：被测类型 + `Test`；跨层流程用场景名（`LibraryFlowIntegrationTest`）；并发与结构测试单独成类。
+方法名统一 `shouldXxxWhenYyy`。
 
 ## Test Structure
 
-**Suite Organization（现有唯一先例）:**
-```java
-package com.example.elibrary;
+**通用约定：**
+- 测试类与测试方法均为 package-private
+- 测试名 `shouldXxxWhenYyy`；只断言外部可观察行为（HTTP 状态码/响应体、聚合返回值）
+- 不读私有字段、不验证方法调用次数；唯一例外是 ArchUnit（断言依赖方向）
+- 需要时间时注入 `Clock.fixed(Instant.parse("2026-01-01T09:00:00Z"), ZoneOffset.UTC)`，
+  不用真实时钟、不 `Thread.sleep`
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+**四类接缝：**
 
-@SpringBootTest
-class ELibraryApplicationTests {
+1. **领域（纯 JUnit）** — `BookTest`、`LoanTest`、`BorrowRuleTest`、`BorrowRuleOrderTest`：
+   副本选取顺序、无可借拒绝、归还后恢复、二次归还、`dueAt` 推导、规则顺序。
+2. **应用服务（真实内存仓储）** — `LoanServiceTest`、`BookQueryServiceTest`：经仓储回读断言，
+   不依赖对象身份；覆盖上限、重复书目、不存在、非本人归还、分页越界。
+3. **HTTP（MockMvc standalone）** — `BookControllerTest`、`LoanControllerTest`、
+   `GlobalExceptionHandlerTest`：`MockMvcBuilders.standaloneSetup(new BookController(new BookQueryService(
+   repository, properties)))`，接**真实** service 与内存仓储，断言状态码、`Location`、`ProblemDetail` 字段。
+4. **端到端（`@SpringBootTest`）** — `LibraryFlowIntegrationTest`：
+   `MockMvcBuilders.webAppContextSetup(context)`（不用 `@AutoConfigureMockMvc`，该注解已移出核心测试包），
+   测试内用随机 title 自建书目，避免依赖种子或其他测试留下的数据。
 
-    @Test
-    void contextLoads() {
-    }
+**并发：** `BorrowConcurrencyTest` 用 `ExecutorService` + 两个 `CountDownLatch` 让 10 个线程同时起跑，
+断言恰好 1 个成功、其余 `BOOK_NOT_AVAILABLE`，最终可借数为 0。
 
-}
-```
+**结构：** `ArchitectureTest` 三条规则——`domain` 不依赖 Spring/web、`common.error` 不依赖
+`common.web`、Controller 不直接依赖 Repository。
 
-由此确立并应延续的约定：
+**种子：** `BookSeederTest`（纯 JUnit，包级 `seed()`）与 `BookSeederProfileTest`
+（`@SpringBootTest`，断言 test profile 下没有 `BookSeeder` bean、仓储为空）。
 
-- 测试类与测试方法**均为 package-private**（无 `public`）
-- 一个测试类一个 `@SpringBootTest`/`@WebMvcTest` 注解，注解在类上
-- 类体首尾空行风格与主代码一致
-- import 显式、无通配
+## Fixtures
 
-**Patterns（按 spec 的两个接缝组织，不要自创第三套风格）:**
-
-**接缝 1 —— HTTP（主接缝）**：能力最强、最贴近评审者视角，优先在此断言。
-
-```java
-@WebMvcTest(BookController.class)
-class BookControllerTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockitoBean
-    private BookService bookService;
-
-    @Test
-    void shouldReturnPageMetadataWhenListingBooks() throws Exception {
-        // given
-        given(bookService.list(any())).willReturn(samplePage());
-
-        // when / then
-        mockMvc.perform(get("/api/v1/books").param("page", "0").param("size", "5"))
-               .andExpect(status().isOk())
-               .andExpect(jsonPath("$.content").isArray())
-               .andExpect(jsonPath("$.totalElements").value(9));
-    }
-}
-```
-
-> Spring Boot 4.2 使用 `@MockitoBean`（`org.springframework.test.context.bean.override.mockito.MockitoBean`）
-> 替换旧的 `@MockBean`。`@MockBean` 已废弃，不要在新测试中使用。
-
-**接缝 2 —— 聚合 API（纯 JUnit，无 Spring 上下文）**：只用于通过 HTTP 驱动很啰嗦的规则。
-
-```java
-class BookTest {
-
-    @Test
-    void shouldLendLowestAvailableCopyWhenMultipleCopiesAvailable() {
-        Book book = BookFixtures.bookWithCopies(3);
-
-        BookCopy lent = book.lendCopy();
-
-        assertThat(lent.copyNo()).isEqualTo(1);
-        assertThat(book.availableCopies()).isEqualTo(2);
-    }
-
-    @Test
-    void shouldRejectLendWhenAllCopiesOnLoan() {
-        Book book = BookFixtures.bookWithCopies(1);
-        book.lendCopy();
-
-        assertThatThrownBy(book::lendCopy)
-                .isInstanceOf(BookNotAvailableException.class);
-    }
-}
-```
-
-**Setup / Teardown:**
-- 不用 `@BeforeEach` 做重量级装配；每个测试自建数据（`BookFixtures...`），测试间零共享状态
-- 需要 Spring 上下文时优先复用缓存（`@WebMvcTest` 已隔离，`@SpringBootTest` 只写一个类）
-- 无 `@AfterEach` 清理逻辑：内存仓储在测试内新建，天然隔离
-
-**Assertion Pattern:**
-- 只断言外部可观察行为：HTTP 状态码/响应体/响应头，或聚合方法的返回值
-- **禁止**读私有字段（不要用 `ReflectionTestUtils`）
-- **禁止** `verify(mock, times(1))` 式交互断言（spec「测试决策」明示）
-- 断言顺序：状态码 → 关键字段 → 副作用
-
-## Mocking
-
-**Framework:** Mockito（经 `spring-boot-starter-test`），仅在 `@WebMvcTest` 切片中用于替换应用服务。
-
-**Patterns:**
-```java
-@MockitoBean
-private LoanService loanService;
-
-@Test
-void shouldReturnConflictWithCodeWhenBookNotAvailable() throws Exception {
-    given(loanService.borrow(eq(bookId), eq("member-alice")))
-            .willThrow(new BookNotAvailableException());
-
-    mockMvc.perform(post("/api/v1/books/{bookId}/loans", bookId)
-                    .header("X-Member-Id", "member-alice"))
-           .andExpect(status().isConflict())
-           .andExpect(jsonPath("$.code").value("BOOK_NOT_AVAILABLE"))
-           .andExpect(jsonPath("$.timestamp").exists());
-}
-```
-
-**What to Mock:**
-- `@WebMvcTest` 中：被切片排除的 `@Service` 依赖（`BookService`、`LoanService`），因为该切片只加载 web 层
-- 外部不可控因素（当前不存在：无数据库、无 HTTP 客户端、无消息队列）
-
-**What NOT to Mock:**
-- **仓储**：用真实的 `InMemoryBookRepository` / `InMemoryLoanRepository`，比 mock 更接近生产行为，且能暴露真实的状态变更 bug
-- **聚合**（`Book`、`Loan`）：它们是纯内存对象，直接 new
-- **`Clock`**：注入 `Clock.fixed(Instant.parse("2026-12-10T00:00:00Z"), ZoneOffset.UTC)`，不要 mock 时间
-- **`LoanService` 的内部协作者**：服务测试用内存仓储全真实装配，不 mock `BookRepository`
-
-## Fixtures and Factories
-
-**Test Data:**
-- 目前**没有任何夹具**，实现时必须新建。推荐放在 `src/test/java/com/example/elibrary/support/`（或各功能包下的 `Fixtures` 类）
-- 用静态工厂方法，不用 builder 模式（作业规模不需要）
-
-```java
-// 建议形态：src/test/java/com/example/elibrary/book/BookFixtures.java
-final class BookFixtures {
-
-    private BookFixtures() {
-    }
-
-    static Book bookWithCopies(int copyCount) {
-        return Book.create("Clean Code", "Robert C. Martin", "9780132350884",
-                           "Software", 2008, "A handbook of agile software craftsmanship", copyCount);
-    }
-
-    static Book singleCopyBook() {
-        return bookWithCopies(1);
-    }
-}
-```
-
-**Location:**
-- `src/test/java/com/example/elibrary/**/Fixtures.java`（与被测包同层）
-- 不建 `src/test/resources/*.json`：种子数据与测试数据都用 Java 代码构造，避免两处真相
-
-**固定时间常量：** 在夹具里定义 `static final Instant NOW = Instant.parse("2026-12-10T00:00:00Z");`，所有涉及 `dueAt` 的断言引用它，避免测试随真实时间漂移。
+- 没有独立的 `Fixtures` 类；测试在方法内用构造器或 `new Book(...)` 直接造数据
+- `LoanServiceTest` 等用私有 helper 构造仓储与服务；固定时钟是类级 `static final Clock`
+- 共享 Spring 上下文的内存仓储会跨测试类保留数据：**需要写数据的 `@SpringBootTest` 必须造唯一数据**
+  （`LibraryFlowIntegrationTest` 用 `"Integration Flow " + UUID.randomUUID()`）
+- 不建 `src/test/resources/*.json`：测试数据用 Java 代码构造
 
 ## Coverage
 
-**Requirements:** 无。spec 明示「不设覆盖率目标，不为 getter、record 或框架装配写测试」。不要为达标而补无意义测试。
-
-**View Coverage:**
-```bash
-# 当前不可用：pom.xml 未配置 JaCoCo
-# 如需临时查看，可加 -Djacoco 或用 IDE 内置覆盖率，但不要提交插件配置
-./mvnw test
-```
-
-**质量门禁的实际替代：** `./mvnw test` 全绿 + README 里的 curl 流程能走通（`AGENTS.md` 交付检查清单）。
+无覆盖率门槛。质量门禁是 `./mvnw test` 全绿 + README 的 curl 走查能跑通。
 
 ## Test Types
 
-**Unit Tests（纯 JUnit，无 Spring 上下文）:**
-- `Book` 聚合：副本选取顺序（`copyNo` 最小）、无可借时抛 `BookNotAvailableException`、归还后恢复可借、拒绝归还已可借副本
-- `Loan` 聚合：`ACTIVE → RETURNED` 迁移、二次归还抛 `LoanAlreadyReturnedException`、`dueAt = borrowedAt + 14d`
-- `LoanService`（内存仓储）：在借上限 5、同书目重复借阅、书目不存在、归还非本人借阅、重复归还
-- 断言工具：AssertJ
+**Unit:** 聚合不变式、规则、仓储的存取副本语义、`PageResponse` 计算、配置绑定。
 
-**Integration Tests（Spring 切片）:**
-- `@WebMvcTest` + `MockMvc`，每个 Controller 一个类：201 + `Location` 头、409 错误体结构（`code`/`timestamp`）、缺 `X-Member-Id` 返回 400、分页越界（`size=101`、`page=-1`）返回 400 `VALIDATION_FAILED`
-- 需要 `spring-boot-starter-validation` 才能真正覆盖校验分支——该依赖当前**不在** `pom.xml`，见 CONVENTIONS.md「Deviation Watchlist」第 2 条
+**Integration:** Controller 的 HTTP 契约（201/200/400/403/404/409、`Location`、`code`/`timestamp`/
+`instance`）；异常处理器的类型转换与兜底路径。
 
-**E2E Tests:**
-- 一个 `@SpringBootTest` 全流程：浏览 → 借 → 查在借 → 还 → 再借
-- **必须**用 `webEnvironment = RANDOM_PORT` + `TestRestTemplate`，才是 spec 要求的「全程走 HTTP」；现有 `ELibraryApplicationTests` 用的是默认 `MOCK` 环境，不满足该要求：
+**E2E:** 一条完整流程（`LibraryFlowIntegrationTest`），走真实 Spring 上下文与 MockMvc。
 
-```java
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ELibraryApplicationTests {
+**Concurrency:** 10 线程抢最后一本副本（ADR-0002 的唯一证据）。
 
-    @Autowired
-    private TestRestTemplate rest;
-
-    @Test
-    void shouldBorrowReturnAndBorrowAgainWhenEndToEndFlowRuns() {
-        // GET /api/v1/books → POST .../loans → GET /api/v1/loans → POST .../return → POST .../loans
-    }
-}
-```
-
-**Concurrency Tests（不可省）:**
-- 10 个线程同时借最后一本副本，断言**恰好 1 个成功**、其余 9 个为 `BOOK_NOT_AVAILABLE`
-- 这是 ADR-0002 全局锁确实起作用的唯一证据
-- 必须用 `ExecutorService` + `CountDownLatch` 让线程同时起跑，否则测试可能因串行执行而假绿：
-
-```java
-@Test
-void shouldAllowExactlyOneBorrowWhenTenThreadsRaceForLastCopy() throws Exception {
-    Book book = BookFixtures.singleCopyBook();
-    // ... 存入内存仓储
-    int threads = 10;
-    ExecutorService pool = Executors.newFixedThreadPool(threads);
-    CountDownLatch start = new CountDownLatch(1);
-    CountDownLatch done = new CountDownLatch(threads);
-    AtomicInteger successes = new AtomicInteger();
-
-    for (int i = 0; i < threads; i++) {
-        pool.submit(() -> {
-            start.await();
-            try {
-                loanService.borrow(book.id(), "member-" + Thread.currentThread().threadId());
-                successes.incrementAndGet();
-            } catch (BookNotAvailableException expected) {
-                // 预期冲突
-            } finally {
-                done.countDown();
-            }
-            return null;
-        });
-    }
-
-    start.countDown();
-    assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
-    assertThat(successes.get()).isEqualTo(1);
-}
-```
+**Architecture:** ArchUnit 三条规则。
 
 ## Common Patterns
 
-**Async / Concurrency Testing:** 见上节。要点：`CountDownLatch` 同步起跑、`AtomicInteger` 计数、`await` 带超时（避免 CI 挂死）、线程池必须 `shutdown()`。
-
-**Error Testing（HTTP 层）:**
+**错误断言（HTTP）:**
 ```java
 mockMvc.perform(post("/api/v1/books/{bookId}/loans", bookId))   // 故意不带 X-Member-Id
        .andExpect(status().isBadRequest())
@@ -321,32 +138,26 @@ mockMvc.perform(post("/api/v1/books/{bookId}/loans", bookId))   // 故意不带 
        .andExpect(jsonPath("$.instance").value("/api/v1/books/" + bookId + "/loans"));
 ```
 
-**Error Testing（领域层）:**
+**错误断言（领域）:**
 ```java
 assertThatThrownBy(() -> loan.returnCopy(NOW))
-        .isInstanceOf(LoanAlreadyReturnedException.class);
+        .isInstanceOf(LibraryException.class)
+        .extracting(e -> ((LibraryException) e).code())
+        .isEqualTo(ErrorCode.LOAN_ALREADY_RETURNED);
 ```
 
-**Time Testing:** 构造服务时传入 `Clock.fixed(...)`，断言 `dueAt` 恰好为 `borrowedAt + Duration.ofDays(14)`；不要用 `Thread.sleep` 或真实时钟。
+**时间断言:** 注入 `Clock.fixed(...)`，断言 `dueAt` 恰好等于 `borrowedAt + Duration.ofDays(14)`。
 
-**JSON 断言用 `jsonPath`，不要反序列化成 Map 再断言**——前者失败信息更可读，且能直接断言嵌套路径（`$.content[0].availableCopies`）。
+**JSON 断言用 `jsonPath`**，不要反序列化成 Map 再断言。
 
-## Test Coverage Gaps
+## Test Coverage Gaps（仍存在）
 
-实现阶段需逐条补齐（当前全部缺失）：
-
-| # | 缺失内容 | 应放在 | 风险 | 优先级 |
-|---|---|---|---|---|
-| 1 | 领域单测（`Book`、`Loan`） | `src/test/java/com/example/elibrary/book/domain/BookTest.java`、`.../loan/domain/LoanTest.java` | 借阅不变式无回归保护，最容易在重构中悄悄破坏 | High |
-| 2 | `LoanService` 应用服务测试（上限、重复书目、归属、重复归还） | `src/test/java/com/example/elibrary/loan/application/LoanServiceTest.java` | 业务规则散落无人验证；README 承诺的 409 场景无证据 | High |
-| 3 | Controller 切片测试（201 + `Location`、错误体结构、缺头 400、分页越界 400） | `src/test/java/com/example/elibrary/book/web/BookControllerTest.java`、`.../loan/web/LoanControllerTest.java` | API 契约（状态码、`code` 字段）无测试，评审者最直接的观察面失守 | High |
-| 4 | 端到端流程（浏览 → 借 → 查 → 还 → 再借），且用 `RANDOM_PORT` 走真实 HTTP | `src/test/java/com/example/elibrary/ELibraryApplicationTests.java`（改造现有类） | 现有 `contextLoads` 只证明上下文能起，不证明任何功能 | High |
-| 5 | 并发借最后一本副本（恰好 1 成功） | `src/test/java/com/example/elibrary/loan/LoanConcurrencyTest.java` | 全局锁失效无法被发现，可能超借 | High |
-| 6 | 测试夹具（`BookFixtures`、`LoanFixtures`、固定 `Clock`） | `src/test/java/com/example/elibrary/**/Fixtures.java` | 每个测试手写构造，重复且易漂移 | Medium |
-| 7 | 种子数据测试（8–10 本书、至少一本期刊分类、无预置借阅） | `src/test/java/com/example/elibrary/book/infrastructure/SeedDataTest.java` 或并入 E2E | README 承诺「第一个请求就有数据」无验证 | Medium |
-| 8 | 测试方法命名未遵循 `shouldXxxWhenYyy` | `ELibraryApplicationTests.contextLoads` | 与 spec 冲突，示范作用错误 | Low |
-| 9 | 无 `@WebMvcTest` 所需的 `@MockitoBean` 使用先例 | — | 实现者可能误用已废弃的 `@MockBean`（Boot 4 中不可用/废弃） | Low |
+| # | 缺口 | 风险 | 优先级 |
+|---|---|---|---|
+| 1 | 读写并发：借/还的同时 `GET /books`，断言 `availableCopies ∈ [0, totalCopies]` 且不抛异常 | ADR-0002 只覆盖写-写；仓储交副本已大幅降低风险，但没有测试证明 | Medium |
+| 2 | 框架级错误路径（未知路径 404、错误方法 405）的响应体是否也是 `ProblemDetail` | `GlobalExceptionHandler` 只显式处理类型转换与兜底；框架异常可能走默认 error body | Low |
+| 3 | 覆盖率报告 | 有意不做（spec 不设目标） | — |
 
 ---
 
-*Testing analysis: 2026-12-10*
+*Testing analysis: 2026-12-10 · corrected: 2026-12-11*

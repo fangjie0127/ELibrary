@@ -19,7 +19,7 @@
 最大遍历深度 2（远低于 50 的上限），无环相关 blocker。`GLOSSARY.md` 是被引用但未纳入 ingest 的外部节点，
 已在冲突报告中标为 WARNING。
 
-## 决策（4 条，0 条锁定）
+## 决策（5 条，0 条锁定）
 
 全部写入 `decisions.md`。**四条 ADR 源文件都没有 `Status` 行**，因此状态一律为 `proposed`——这是
 "源缺失即标记缺失"的结果，不是判定它们未被采纳。若确认已采纳，补 `Status: Accepted` 后重跑即可让它们
@@ -29,6 +29,7 @@
 - ADR-0002 借阅与归还用一把全局锁保护 — `docs/adr/0002-global-lock-for-borrow-and-return.md`
 - ADR-0003 借阅服务直接使用书目仓储 — `docs/adr/0003-loan-service-uses-book-repository.md`
 - ADR-0004 借阅前置条件建模为可组合的规则 — `docs/adr/0004-borrow-rules-as-composable-units.md`
+- ADR-0005 仓储交出独立副本，保存才生效 — `docs/adr/0005-repositories-hand-out-copies.md`（实现期新增）
 
 ## 需求（5 条）
 
@@ -67,9 +68,13 @@ SPEC 的 30 条用户故事原文逐字保留在 `context.md`，作为需求意�
 
 三项都不阻断路由，但第 1 项会影响实现，第 2 项会影响下游对决策强度的判断。
 
+> **2026-12-11 校正**：第 1 项已解决（spec 改为穷尽 `switch`，实现一致）；第 2 项仍未解决
+> （五个 ADR 都没有 `Status` 行）；第 3 项部分解决（`GLOSSARY.md` 的术语与禁用词已进入 `AGENTS.md`，
+> 但 ingest 未重跑）。v1 五个需求均已实现，见 `../REQUIREMENTS.md` 与 `../PROJECT.md`。
+
 ## 文件索引
 
-- `decisions.md` — 4 条 ADR 决策
+- `decisions.md` — 5 条 ADR 决策（ingest 时 4 条，ADR-0005 为实现期新增）
 - `requirements.md` — 5 条需求及验收标准
 - `constraints.md` — 9 组硬约束
 - `context.md` — 6 个背景主题（含 30 条用户故事原文）

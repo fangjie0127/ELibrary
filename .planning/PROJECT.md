@@ -18,15 +18,15 @@
 
 ### Validated
 
-(None yet — ship to validate)
+- [x] **REQ-browse-books** — 书目列表：分页 + 关键字过滤（书名/作者/ISBN，不区分大小写），每条带总副本数与可借副本数
+- [x] **REQ-book-detail** — 书目详情：简介 + 带状态的副本列表，不存在时 404 `BOOK_NOT_FOUND`
+- [x] **REQ-borrow-book** — 借阅：`X-Member-Id` 头、201 + `Location`、确定性副本选取、三条不变式与对应 409
+- [x] **REQ-return-loan** — 归还：仅本人可还（403）、拒绝二次归还（409）、归还后副本立刻可借
+- [x] **REQ-my-loans** — 我的在借：仅调用者、最新在前、读取时补书名作者、已归还的不出现
 
 ### Active
 
-- [ ] **REQ-browse-books** — 书目列表：分页 + 关键字过滤（书名/作者/ISBN，不区分大小写），每条带总副本数与可借副本数
-- [ ] **REQ-book-detail** — 书目详情：简介 + 带状态的副本列表，不存在时 404 `BOOK_NOT_FOUND`
-- [ ] **REQ-borrow-book** — 借阅：`X-Member-Id` 头、201 + `Location`、确定性副本选取、三条不变式与对应 409
-- [ ] **REQ-return-loan** — 归还：仅本人可还（403）、拒绝二次归还（409）、归还后副本立刻可借
-- [ ] **REQ-my-loans** — 我的在借：仅调用者、最新在前、读取时补书名作者、已归还的不出现
+(None — v1 已交付；后续扩展见 `REQUIREMENTS.md` 的 v2 与 `README.md` 的「扩展性」)
 
 ### Out of Scope
 
@@ -43,26 +43,24 @@
 
 ## Context
 
-**仓库真实状态：文档已完成，代码未开始。** `src/` 下只有 `ELibraryApplication` 与一个 `contextLoads` 测试；
-`README.md`（220 行）、`spec/`、`GLOSSARY.md`、`docs/adr/0001`–`0004` 描述的是**目标设计**。`main` 分支
-还没有任何 commit。因此：业务代码全部是新写，不要假设 `book/`、`loan/`、`common/` 包已存在；README 与
-`AGENTS.md` 的「当前状态」段在实现完成后必须同步，否则评审看到的第一份文档就在说假话。
+**仓库真实状态：v1 已交付。** 五个功能全部实现并通过 HTTP 调通，`./mvnw test` 全绿（19 个测试类、
+119 个用例：116 个 `@Test` + 3 条 ArchUnit 规则）。`main` 分支已有 11 个 commit；`issues/01`–`08` 全部
+`Status: done`。工作区仍有 issue 04–08 的未提交改动，提交由用户手动完成。
 
-**已知的实现陷阱**（来自 `.planning/codebase/CONCERNS.md`，规划时必须消化）：
+`README.md` 现在描述的就是实际行为；`spec/` 与 `docs/adr/0001`–`0005` 是设计与决策记录，其中 ADR-0005
+（仓储交出独立副本）是实现过程中新增的。规划阶段的"已知陷阱"全部已消化，处置方式见
+`.planning/codebase/CONCERNS.md` 的「已解决」一节。
 
-- `pom.xml` 里没有 `spring-boot-starter-validation`，`jakarta.validation` 不在 classpath 上——写 `@Valid`
-  会编译失败，`VALIDATION_FAILED`(400) 这条错误码在补依赖前无法产生
-- `Book` 持可变 `BookCopy` 集合，而 `GET /books` 与 `GET /books/{id}` **不在锁内**：读线程与借还的写线程
-  共享同一集合，需要快照或 `CopyOnWriteArrayList`，且 `totalCopies` 与 `availableCopies` 必须在同一次遍历里数
-- 内存仓储是单例可变状态，`@SpringBootTest` 会真的写数据：测试之间会互相污染，seeder 必须幂等或可重置
-- `Instant.now()` 散落会毁掉 `dueAt` 断言：`Clock` 必须从构造器注入
-- 错误码 → HTTP 的映射若用 `Map` 查表，漏项会在运行期退化成 500；spec 两处自相矛盾，取 `switch`（见下）
+**遗留待办**（不阻塞交付）：
+
+- `docs/adr/0001`–`0005` 仍无 `Status` 行，ingest 因此把决策记为 `proposed`（`INGEST-CONFLICTS.md` WARNING 2）
+- `.planning/` 的其余文件已按 2026-12-11 的真实代码校正；`quick/` 下的历史任务记录保持原样
 
 **术语契约**：`GLOSSARY.md` 定义 Book、BookCopy、Availability、Loan、Active Loan、Member，并排除
 "inventory""stock""checkout""库存量""借书记录""读者""用户"。代码与文档统一用契约里的词；Member 不是实体。
 
 **交付物**：源码 + `README.md`（运行方式、API 表格、一段最终触发 409 的 curl 演示、业务假设、设计取舍、
-扩展点、有意未做的部分）+ 四个 ADR。
+扩展点、有意未做的部分）+ 五个 ADR（`docs/adr/0001`–`0005`）+ `GLOSSARY.md`。
 
 ## Constraints
 
@@ -70,8 +68,9 @@
 - **Tech stack**: Java 25 + Spring Boot 4.2.0（MVC，非 WebFlux）+ Maven Wrapper — `pom.xml` 已定，
   版本由 parent BOM 管理，不逐个钉版本
 - **Storage**: 进程内存（`ConcurrentHashMap` 或加锁集合），重启即丢 — 无数据库、无 JPA、无 Redis、无消息队列
-- **Dependencies**: 只允许新增 `spring-boot-starter-validation` 与 `archunit-junit5`，且两项都必须在 README
-  的取舍部分写明理由（"约定要能被构建验证"）
+- **Dependencies**: 实际只新增了 `archunit-junit5`（test scope）。`spring-boot-starter-validation` 规划过但
+  **最终未引入**：没有请求体，分页上限来自配置，注解绑不上配置值；校验集中在 `BookQueryService`。理由已写进
+  README 的「设计取舍」
 - **API contract**: 前缀 `/api/v1`，资源名复数；所有失败经同一处理器输出 RFC 9457 `ProblemDetail`，
   带稳定 `code`；9 个错误码的状态映射固定（404/404/409×4/403/400×2）
 - **Domain rules**: 借阅上限 5 与借期 14 天都是 `@ConfigurationProperties` 配置项，不是常量；副本选取确定性
@@ -86,20 +85,21 @@
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| D-01 副本作为 `Book` 聚合内的实体（ADR-0001） | 副本状态是唯一真相；`availableCopies` 派生而非存储，不可能与 Loan 记录不一致 | — Pending（ADR 源无 Status 行） |
-| D-02 借阅与归还共用一把进程级 `ReentrantLock`（ADR-0002） | 三条不变式跨 Book 与 Loan 两个集合，没有任何单个 key 能覆盖；全局锁从结构上不可能死锁 | — Pending（ADR 源无 Status 行） |
-| D-03 `LoanService` 直接依赖 `BookRepository`（ADR-0003） | `Book.lendCopy()` 属于聚合而不属于 `BookService`；两个功能包就引入端口是仪式感 | — Pending（ADR 源无 Status 行） |
-| D-04 借阅前置条件实现为可组合的 `BorrowRule`（ADR-0004） | 新增一条规则是新增一个类，借阅流程、Controller、错误处理都不动 | — Pending（ADR 源无 Status 行） |
-| D-05 错误码 → HTTP 映射用穷尽 `switch`，不用 `Map` | spec 两处规定冲突（`INGEST-CONFLICTS.md` WARNING 1）：`Map` 漏项运行期退化成 500，恰是「扩展点」段落承诺要避免的 | — Pending |
-| D-06 校验失败返回 400 `VALIDATION_FAILED`，越界分页参数被拒绝而非钳制 | 评审要看得出客户端错误；静默钳制会让调用方长期不知道自己越界 | — Pending |
+| D-01 副本作为 `Book` 聚合内的实体（ADR-0001） | 副本状态是唯一真相；`availableCopies` 派生而非存储，不可能与 Loan 记录不一致 | 已实现：`book/domain/Book.java`、`BookCopy.java` |
+| D-02 借阅与归还共用一把进程级 `ReentrantLock`（ADR-0002） | 三条不变式跨 Book 与 Loan 两个集合，没有任何单个 key 能覆盖；全局锁从结构上不可能死锁 | 已实现：`loan/application/LoanService.java`；并发测试证明恰好 1 个成功 |
+| D-03 `LoanService` 直接依赖 `BookRepository`（ADR-0003） | `Book.lendCopy()` 属于聚合而不属于 `BookService`；两个功能包就引入端口是仪式感 | 已实现；`ArchitectureTest` 只禁止 Controller 直连仓储 |
+| D-04 借阅前置条件实现为可组合的 `BorrowRule`（ADR-0004） | 新增一条规则是新增一个类，借阅流程、Controller、错误处理都不动 | 已实现：`LoanLimitRule`、`DuplicateBookRule`，顺序即短路顺序 |
+| D-05 错误码 → HTTP 映射用穷尽 `switch`，不用 `Map` | `Map` 漏项运行期退化成 500，恰是「扩展点」段落承诺要避免的 | 已实现：`GlobalExceptionHandler.statusOf`，无 `default` 分支 |
+| D-06 校验失败返回 400 `VALIDATION_FAILED`，越界分页参数被拒绝而非钳制 | 评审要看得出客户端错误；静默钳制会让调用方长期不知道自己越界 | 已实现：`BookQueryService.resolvePage/resolveSize`，无 Bean Validation |
+| D-07 仓储保存与返回独立副本，改动必须显式 `save`（ADR-0005） | 内存实现要与未来的 SQL 行为一致；否则"忘记 save"在此隐形、切库才暴露 | 已实现：两个 `InMemory*Repository` 与 `LoanService` 的保存路径 |
 
 <decisions>
 
 ## 已记录的设计决策（来自 ADR）
 
-> **状态说明**：`docs/adr/0001`–`0004` 四个源文件都没有 `Status` 行，`docs/adr/` 下也没有索引文件，
-> 因此 ingest 把它们记为 `proposed`。它们在这里按**本里程碑的设计承诺**处理——实现不得偏离，除非明确
-> 推翻并更新 ADR；但不要对外声称它们已被 `Accepted`。补齐 `Status: Accepted` 后重跑 ingest 可升级为锁定决策。
+> **状态说明**：`docs/adr/0001`–`0005` 五个源文件都没有 `Status` 行，`docs/adr/` 下也没有索引文件，
+> 因此 ingest 把它们记为 `proposed`。实现已完成并遵循这五条决策（见 Key Decisions 表），但**源文件仍缺
+> `Status`**——补 `Status: Accepted` 后重跑 ingest 可升级为锁定决策（`INGEST-CONFLICTS.md` WARNING 2）。
 
 ### 领域建模
 
@@ -152,4 +152,4 @@
 5. "What This Is" 是否仍然准确？→ 漂移就改
 
 ---
-*Last updated: 2026-12-10 after project initialization（由 `/gsd-ingest-docs` 的 intel 合成）*
+*Last updated: 2026-12-11 after v1 delivery（按真实代码校正）*

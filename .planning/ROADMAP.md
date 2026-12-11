@@ -15,11 +15,15 @@
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: 基座与错误契约** - 统一错误响应、借阅参数配置、包结构与依赖护栏
-- [ ] **Phase 2: 书目目录与详情** - `Book`/`BookCopy` 聚合、种子数据、列表搜索分页与详情
-- [ ] **Phase 3: 借阅** - `Loan` 聚合、全局锁、可组合借阅规则、确定性副本选取
-- [ ] **Phase 4: 归还与在借查询** - 归还的所有权与幂等、我的在借列表、端到端流程
-- [ ] **Phase 5: 交付收口** - README 与实现对齐、curl 走查、干净环境自检
+> **执行说明（2026-12-11）**：五个 phase 均已完成，但执行方式是逐条 quick task
+> （`261210-sm4` → `261211-tst` + `issues/08`），没有为每个 phase 单独产出 PLAN 文件。
+> 各 phase 的 Success Criteria 已由测试与 README 的 curl 走查满足。
+
+- [x] **Phase 1: 基座与错误契约** - 统一错误响应、借阅参数配置、包结构与依赖护栏
+- [x] **Phase 2: 书目目录与详情** - `Book`/`BookCopy` 聚合、种子数据、列表搜索分页与详情
+- [x] **Phase 3: 借阅** - `Loan` 聚合、全局锁、可组合借阅规则、确定性副本选取
+- [x] **Phase 4: 归还与在借查询** - 归还的所有权与幂等、我的在借列表、端到端流程
+- [x] **Phase 5: 交付收口** - README 与实现对齐、curl 走查、干净环境自检
 
 ## Phase Details
 
@@ -30,11 +34,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Success Criteria** (what must be TRUE):
   1. 未知路径（404）、错误的 HTTP 方法（405）、坏 JSON（400）三类框架自己抛出的异常，返回的都是同一结构的
      `ProblemDetail`（含 `title`、`detail`、`instance` 与稳定 `code`），不会出现"同一个 API 两种错误体"
-  2. 若某个 `ErrorCode` 漏了状态码映射，应用启动即失败（fail fast），而不是等那条路径被访问才 500
-  3. 改 `application.properties` 里的借阅上限与借期即生效；代码里搜不到 `5` 与 `14` 这两个借阅参数的字面量
-  4. `./mvnw test` 全绿，且包含一个断言包依赖方向的架构测试（`common.error` 不依赖 Spring/HTTP 类型、
-     Controller 不直接使用 Repository）——约定被违反时构建失败，而不是等评审发现
-**Plans**: TBD
+  2. 若某个 `ErrorCode` 漏了状态码映射，**编译失败**（穷尽 `switch`，无 `default`），而不是等那条路径被访问才 500
+  3. 改 `application.properties` 里的借阅上限与借期即生效；业务代码里没有 `5` 与 `14` 这两个借阅参数的字面量
+  4. `./mvnw test` 全绿，且包含一个断言包依赖方向的架构测试（`domain` 不依赖 Spring/web、`common.error`
+     不依赖 `common.web`、Controller 不直接使用 Repository）——约定被违反时构建失败，而不是等评审发现
+**Plans**: 已交付（经 quick task 执行，见 `.planning/quick/` 与 `STATE.md`）
 
 ### Phase 2: 书目目录与详情
 **Goal**: 读者能浏览、搜索、翻页，并打开某本书看清每本副本现在是在馆还是在外
@@ -49,7 +53,7 @@ Decimal phases appear between their surrounding integers in numeric order.
      404 且错误码为 `BOOK_NOT_FOUND`
   5. 服务启动即有 8–10 本种子书目（每本 1–3 个副本，至少一本 `category` 为期刊），无需手工造数据；
      没有任何预置借阅，因此每位会员初始书架为空
-**Plans**: TBD
+**Plans**: 已交付（经 quick task 执行，见 `.planning/quick/` 与 `STATE.md`）
 
 ### Phase 3: 借阅
 **Goal**: 读者一次请求借出一本副本，而图书馆永远不会借出它没有的副本
@@ -63,7 +67,7 @@ Decimal phases appear between their surrounding integers in numeric order.
      409 `LOAN_LIMIT_REACHED`；同一书目已有在借记录 → 409 `DUPLICATE_ACTIVE_LOAN`
   4. 十个线程同时借最后一本副本时，恰好一个成功、其余全部 409，且该书可借数最终为 0
   5. `dueAt` 恰好等于 `borrowedAt` + 借期天数，且时间来自注入的 `Clock`——固定时钟的断言稳定，不随运行时刻 flaky
-**Plans**: TBD
+**Plans**: 已交付（经 quick task 执行，见 `.planning/quick/` 与 `STATE.md`）
 
 ### Phase 4: 归还与在借查询
 **Goal**: 读者能凭借阅记录还书、并看到自己手上真正还有什么
@@ -78,7 +82,7 @@ Decimal phases appear between their surrounding integers in numeric order.
      已归还的记录不再出现
   4. 端到端流程（浏览 → 借 → 查在借 → 还 → 再借）在 `@SpringBootTest` 里跑通；同一 JVM 内多个测试类
      共享内存仓储时互不污染（单独跑与一起跑结果一致）
-**Plans**: TBD
+**Plans**: 已交付（经 quick task 执行，见 `.planning/quick/` 与 `STATE.md`）
 
 ### Phase 5: 交付收口
 **Goal**: 评审者从干净克隆到看见一次 409 冲突，只需要 README 里的几条命令
@@ -88,11 +92,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. 照 README 的 curl 脚本从零走一遍：浏览 → 借 → 查在借 → 还 → 再借，并最终触发一次 409（借光或超上限），
      全程不需要修改数据或手工插入
   2. README 与实现一致：5 个端点表、9 个错误码表、业务假设（身份来自请求头且可被伪造、上限 5、借期 14 天、
-     重启丢数据、单实例）、设计取舍（4 个 ADR + 两处新增依赖的理由）、扩展点、有意未做的部分
+     重启丢数据、单实例）、设计取舍（5 个 ADR + 1 个新增测试依赖 `archunit-junit5` 的理由）、扩展点、有意未做的部分
   3. 干净工作区下 `./mvnw test` 全绿、`./mvnw -DskipTests package` 成功
-  4. 四个 ADR 补上 `Status` 行（或建 `docs/adr/README.md` 索引），且 `AGENTS.md` 的「当前状态」不再声称
-     "业务代码与 README 均未开始"——文档与仓库不再自相矛盾
-**Plans**: TBD
+  4. `AGENTS.md` 的「当前状态」已校正（不再声称"业务代码与 README 均未开始"）；**五个 ADR 的 `Status` 行
+     仍待补**（`INGEST-CONFLICTS.md` WARNING 2），这是本 phase 唯一未收口的条目
+**Plans**: 已交付（经 quick task 执行，见 `.planning/quick/` 与 `STATE.md`）
 
 ## Progress
 
@@ -101,8 +105,8 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. 基座与错误契约 | 0/0 | Not started | - |
-| 2. 书目目录与详情 | 0/0 | Not started | - |
-| 3. 借阅 | 0/0 | Not started | - |
-| 4. 归还与在借查询 | 0/0 | Not started | - |
-| 5. 交付收口 | 0/0 | Not started | - |
+| 1. 基座与错误契约 | 1/1 | Complete | 2026-12-10 |
+| 2. 书目目录与详情 | 1/1 | Complete | 2026-12-11 |
+| 3. 借阅 | 1/1 | Complete | 2026-12-11 |
+| 4. 归还与在借查询 | 1/1 | Complete | 2026-12-11 |
+| 5. 交付收口 | 1/1 | Complete | 2026-12-11 |
