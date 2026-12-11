@@ -2,6 +2,7 @@ package com.example.elibrary.loan.infrastructure;
 
 import com.example.elibrary.book.domain.Book;
 import com.example.elibrary.loan.domain.Loan;
+import com.example.elibrary.loan.domain.LoanStatus;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -24,7 +25,7 @@ class InMemoryLoanRepositoryTest {
         Loan loan = loan(book(), MEMBER_ID, BORROWED_AT);
         repository.save(loan);
 
-        assertThat(repository.findById(loan.id())).containsSame(loan);
+        assertThat(repository.findById(loan.id()).orElseThrow().id()).isEqualTo(loan.id());
     }
 
     @Test
@@ -42,7 +43,8 @@ class InMemoryLoanRepositoryTest {
         repository.save(active);
         repository.save(otherMember);
 
-        assertThat(repository.findActiveByMemberId(MEMBER_ID)).containsExactly(active);
+        assertThat(repository.findActiveByMemberId(MEMBER_ID)).extracting(Loan::id)
+                .containsExactly(active.id());
     }
 
     @Test
@@ -52,7 +54,8 @@ class InMemoryLoanRepositoryTest {
         repository.save(earlier);
         repository.save(later);
 
-        assertThat(repository.findActiveByMemberId(MEMBER_ID)).containsExactly(later, earlier);
+        assertThat(repository.findActiveByMemberId(MEMBER_ID)).extracting(Loan::id)
+                .containsExactly(later.id(), earlier.id());
     }
 
     @Test
@@ -83,6 +86,7 @@ class InMemoryLoanRepositoryTest {
         repository.save(loan);
 
         loan.returnCopy(BORROWED_AT.plus(Duration.ofDays(2)));
+        repository.save(loan);
 
         assertThat(repository.existsActiveByMemberIdAndBookId(MEMBER_ID, book.id())).isFalse();
     }
@@ -101,8 +105,9 @@ class InMemoryLoanRepositoryTest {
         repository.save(loan);
 
         loan.returnCopy(BORROWED_AT.plus(Duration.ofDays(2)));
+        repository.save(loan);
 
-        assertThat(repository.findById(loan.id())).containsSame(loan);
+        assertThat(repository.findById(loan.id()).orElseThrow().status()).isEqualTo(LoanStatus.RETURNED);
         assertThat(repository.findActiveByMemberId(MEMBER_ID)).isEmpty();
     }
 

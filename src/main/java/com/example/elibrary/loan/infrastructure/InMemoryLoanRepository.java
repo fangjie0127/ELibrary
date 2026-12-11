@@ -15,13 +15,11 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Process-memory loan storage. Data is lost on restart, which is the intended scope of this service.
  *
- * <p>Loans are stored by reference, never copied. {@link Loan} is mutable, and returning a copy
- * would hide every later change from readers: after a return, the copy still in the map would keep
- * reporting itself as active, so {@code existsActiveByMemberIdAndBookId} would lie until someone
- * saved the object a second time. Sharing the reference makes a state change visible immediately.
- * The price is that consistency of concurrent reads and writes of the same loan is not this class's
- * job — that belongs to the single lock the application services hold around borrow and return (see
- * {@code docs/adr/0002}). Adding a lock here would mean two locks and the wrong granularity.
+ * <p>Stores and returns {@link Loan#copy() detached copies}. Sharing the caller's instance would
+ * make an unsaved mutation look persisted, which is exactly the behaviour a database will not
+ * provide — a change has to be followed by {@link #save(Loan)} to exist. Consistency of concurrent
+ * reads and writes of the same loan is therefore the application services' job, enforced by the
+ * single lock they hold around borrow and return (see {@code docs/adr/0002}).
  *
  * <p>{@link Component} rather than {@code @Repository}, for the same reason as the catalogue
  * repository: there is no persistence layer to translate exceptions from.
@@ -38,7 +36,7 @@ public final class InMemoryLoanRepository implements LoanRepository {
 
     @Override
     public Optional<Loan> findById(UUID id) {
-        return Optional.ofNullable(loans.get(id));
+        return Optional.ofNullable(loans.get(id)).map(Loan::copy);
     }
 
     @Override
@@ -47,7 +45,7 @@ public final class InMemoryLoanRepository implements LoanRepository {
                 .filter(loan -> belongsTo(loan, memberId) && isActive(loan))
                 .sorted(MOST_RECENT_FIRST)
                 .toList();
-        return List.copyOf(active);
+        return active.stream().map(Loan::copy).toList();
     }
 
     @Override
@@ -65,7 +63,7 @@ public final class InMemoryLoanRepository implements LoanRepository {
 
     @Override
     public void save(Loan loan) {
-        loans.put(Objects.requireNonNull(loan, "loan").id(), loan);
+        loans.put(Objects.requireNonNull(loan, "loan").id(), loan.copy());
     }
 
     private static boolean isActive(Loan loan) {

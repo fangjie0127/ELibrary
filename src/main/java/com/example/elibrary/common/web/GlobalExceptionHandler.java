@@ -11,9 +11,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.example.elibrary.common.error.ErrorCode;
 import com.example.elibrary.common.error.LibraryException;
@@ -50,12 +50,16 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidationFailure(MethodArgumentNotValidException ex,
-                                                 HttpServletRequest request) {
-        List<FieldViolation> errors = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> new FieldViolation(error.getField(), error.getDefaultMessage()))
-                .toList();
+    /**
+     * Covers a path segment or query parameter that cannot be converted to the declared type, e.g.
+     * {@code /api/v1/books/not-a-uuid} or {@code ?page=abc}. Without this mapping such a request
+     * would fall through to the generic handler and be reported as a server fault, which is both a
+     * wrong status and a misleading one.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                            HttpServletRequest request) {
+        List<FieldViolation> errors = List.of(new FieldViolation(ex.getName(), "invalid value"));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 ErrorCode.VALIDATION_FAILED.defaultMessage());
         problem.setProperty("code", ErrorCode.VALIDATION_FAILED.name());

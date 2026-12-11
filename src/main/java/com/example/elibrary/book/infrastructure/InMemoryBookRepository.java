@@ -18,9 +18,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>{@link Component} rather than {@code @Repository}: that stereotype exists to translate
  * persistence exceptions, and there is no persistence here — using it would only suggest otherwise.
  *
- * <p>Thread safety comes from {@link ConcurrentHashMap} alone. There is no lock, because the
- * cross-aggregate atomicity of borrowing and returning belongs to the application services (see
- * {@code docs/adr/0002}), not to a single map operation.
+ * <p>Stores and returns {@link Book#copy() detached copies}, never the caller's instance. A database
+ * cannot give a caller a live object either, so this keeps the in-memory implementation honest: a
+ * mutation that was not followed by {@link #save(Book)} simply does not exist. Thread safety comes
+ * from {@link ConcurrentHashMap} alone; the cross-aggregate atomicity of borrowing and returning
+ * belongs to the application services (see {@code docs/adr/0002}).
  */
 @Component
 public final class InMemoryBookRepository implements BookRepository {
@@ -33,7 +35,7 @@ public final class InMemoryBookRepository implements BookRepository {
 
     @Override
     public Optional<Book> findById(UUID id) {
-        return Optional.ofNullable(books.get(id));
+        return Optional.ofNullable(books.get(id)).map(Book::copy);
     }
 
     @Override
@@ -54,7 +56,9 @@ public final class InMemoryBookRepository implements BookRepository {
         if (offset >= total) {
             return List.of();
         }
-        return List.copyOf(matching.subList((int) offset, (int) Math.min(offset + size, total)));
+        return matching.subList((int) offset, (int) Math.min(offset + size, total)).stream()
+                .map(Book::copy)
+                .toList();
     }
 
     @Override
@@ -67,7 +71,7 @@ public final class InMemoryBookRepository implements BookRepository {
 
     @Override
     public void save(Book book) {
-        books.put(Objects.requireNonNull(book, "book").id(), book);
+        books.put(Objects.requireNonNull(book, "book").id(), book.copy());
     }
 
     /**

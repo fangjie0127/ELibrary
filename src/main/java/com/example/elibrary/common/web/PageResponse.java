@@ -17,8 +17,8 @@ public record PageResponse<T>(List<T> content, int page, int size, long totalEle
     /**
      * Builds a page response, deriving {@code totalPages} by rounding up.
      *
-     * <p>{@code size} is assumed to be at least 1: callers are the query DTOs, whose validation
-     * annotations enforce the lower bound, so no defensive branch is kept here.
+     * <p>{@code size} is assumed to be at least 1: the only caller is the catalogue query service,
+     * which rejects a smaller size before building a page, so no defensive branch is kept here.
      */
     public static <T> PageResponse<T> of(List<T> content, int page, int size, long totalElements) {
         int totalPages = (int) ((totalElements + size - 1) / size);

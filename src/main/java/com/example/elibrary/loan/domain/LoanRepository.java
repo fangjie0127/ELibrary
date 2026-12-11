@@ -40,6 +40,10 @@ public interface LoanRepository {
 
     /**
      * Stores the loan, replacing any earlier entry stored under the same id.
+     *
+     * <p>As with {@link com.example.elibrary.book.domain.BookRepository#save}, an unsaved mutation
+     * does not persist and implementations return detached instances, so the in-memory store keeps
+     * the same rules as the SQL store that will replace it.
      */
     void save(Loan loan);
 }

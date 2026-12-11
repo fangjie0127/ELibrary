@@ -71,6 +71,17 @@ public final class Loan {
         this.returnedAt = Objects.requireNonNull(now, "now");
     }
 
+    /**
+     * Detached copy carrying the same state. Repositories store and return these, so a loan that is
+     * mutated without being saved leaves no trace — the same rule a SQL row follows.
+     */
+    public Loan copy() {
+        Loan copy = new Loan(id, bookId, copyId, copyNo, memberId, borrowedAt, dueAt);
+        copy.status = status;
+        copy.returnedAt = returnedAt;
+        return copy;
+    }
+
     public UUID id() {
         return id;
     }

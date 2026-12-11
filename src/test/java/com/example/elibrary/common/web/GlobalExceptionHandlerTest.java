@@ -5,22 +5,14 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 
-import jakarta.validation.Validation;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.validation.beanvalidation.SpringValidatorAdapter;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.elibrary.common.error.ErrorCode;
@@ -30,14 +22,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies the error contract end to end through MockMvc: status mapping, validation detail, and the
- * guarantee that nothing internal leaks into a 500 response.
+ * Verifies the error contract end to end through MockMvc: status mapping, the response shape, and
+ * the guarantee that nothing internal leaks into a 500 response.
  */
 class GlobalExceptionHandlerTest {
 
@@ -61,7 +52,6 @@ class GlobalExceptionHandlerTest {
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new FailureFixtureController())
                 .setControllerAdvice(new GlobalExceptionHandler(CLOCK))
-                .setValidator(new SpringValidatorAdapter(Validation.buildDefaultValidatorFactory().getValidator()))
                 .build();
     }
 
@@ -78,18 +68,6 @@ class GlobalExceptionHandlerTest {
                     .andExpect(jsonPath("$.timestamp").exists())
                     .andExpect(jsonPath("$.instance").value("/fail/" + code.name()));
         }
-    }
-
-    @Test
-    void shouldListFieldErrorsWhenRequestBodyFailsValidation() throws Exception {
-        mockMvc.perform(post("/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("title"))
-                .andExpect(jsonPath("$.errors[0].message").exists())
-                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
@@ -118,13 +96,5 @@ class GlobalExceptionHandlerTest {
         String failUnexpected() {
             throw new IllegalStateException("secret-internal-detail");
         }
-
-        @PostMapping("/validate")
-        String validate(@Valid @RequestBody ValidateRequest request) {
-            return request.title();
-        }
-    }
-
-    private record ValidateRequest(@NotBlank String title) {
     }
 }

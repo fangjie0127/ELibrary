@@ -18,7 +18,7 @@ class InMemoryBookRepositoryTest {
         Book book = book("Clean Code", "Robert C. Martin", "9780132350884");
         repository.save(book);
 
-        assertThat(repository.findById(book.id())).containsSame(book);
+        assertThat(repository.findById(book.id()).orElseThrow().id()).isEqualTo(book.id());
     }
 
     @Test
@@ -44,7 +44,7 @@ class InMemoryBookRepositoryTest {
         Book book = book("Clean Code", "Robert C. Martin", "9780132350884");
         repository.save(book);
 
-        assertThat(repository.search("clean code", 0, 10)).containsExactly(book);
+        assertThat(repository.search("clean code", 0, 10)).extracting(Book::id).containsExactly(book.id());
     }
 
     @Test
@@ -52,7 +52,7 @@ class InMemoryBookRepositoryTest {
         Book book = book("Clean Code", "Robert C. Martin", "9780132350884");
         repository.save(book);
 
-        assertThat(repository.search("MARTIN", 0, 10)).containsExactly(book);
+        assertThat(repository.search("MARTIN", 0, 10)).extracting(Book::id).containsExactly(book.id());
     }
 
     @Test
@@ -60,7 +60,7 @@ class InMemoryBookRepositoryTest {
         Book book = book("Clean Code", "Robert C. Martin", "9780132350884");
         repository.save(book);
 
-        assertThat(repository.search("0132350", 0, 10)).containsExactly(book);
+        assertThat(repository.search("0132350", 0, 10)).extracting(Book::id).containsExactly(book.id());
     }
 
     @Test
@@ -70,7 +70,8 @@ class InMemoryBookRepositoryTest {
         repository.save(first);
         repository.save(second);
 
-        assertThat(repository.search(null, 0, 10)).containsExactlyInAnyOrder(first, second);
+        assertThat(repository.search(null, 0, 10)).extracting(Book::id)
+                .containsExactlyInAnyOrder(first.id(), second.id());
     }
 
     @Test
@@ -78,7 +79,7 @@ class InMemoryBookRepositoryTest {
         Book book = book("Clean Code", "Robert C. Martin", "9780132350884");
         repository.save(book);
 
-        assertThat(repository.search("   ", 0, 10)).containsExactly(book);
+        assertThat(repository.search("   ", 0, 10)).extracting(Book::id).containsExactly(book.id());
     }
 
     @Test
@@ -94,10 +95,12 @@ class InMemoryBookRepositoryTest {
         List<Book> secondPage = repository.search(null, 1, 2);
         List<Book> firstPageAgain = repository.search(null, 0, 2);
 
-        assertThat(firstPage).containsExactly(alpha, bravo);
-        assertThat(secondPage).containsExactly(charlie);
-        assertThat(firstPage).doesNotContainAnyElementsOf(secondPage);
-        assertThat(firstPageAgain).containsExactlyElementsOf(firstPage);
+        assertThat(firstPage).extracting(Book::id).containsExactly(alpha.id(), bravo.id());
+        assertThat(secondPage).extracting(Book::id).containsExactly(charlie.id());
+        assertThat(firstPage).extracting(Book::id)
+                .doesNotContainAnyElementsOf(secondPage.stream().map(Book::id).toList());
+        assertThat(firstPageAgain).extracting(Book::id)
+                .containsExactlyElementsOf(firstPage.stream().map(Book::id).toList());
     }
 
     @Test

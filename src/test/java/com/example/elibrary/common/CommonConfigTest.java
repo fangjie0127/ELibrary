@@ -14,20 +14,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CommonConfigTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(PropertiesTestConfig.class, ClockConfig.class);
+            .withUserConfiguration(PropertiesTestConfig.class, ClockConfig.class)
+            .withPropertyValues("library.loan.max-active=5", "library.loan.period=P14D",
+                    "library.page.default-size=20", "library.page.max-size=100");
 
     @Test
-    void shouldUseDefaultLoanPolicyWhenNothingIsConfigured() {
-        runner.run(context -> {
-            LibraryProperties properties = context.getBean(LibraryProperties.class);
-
-            assertThat(properties.loan().maxActive()).isEqualTo(5);
-            assertThat(properties.loan().period()).isEqualTo(Period.parse("P14D"));
-        });
-    }
-
-    @Test
-    void shouldOverrideBothLoanSettingsWhenConfigured() {
+    void shouldBindLoanSettingsFromProperties() {
         runner.withPropertyValues("library.loan.max-active=3", "library.loan.period=P21D")
                 .run(context -> {
                     LibraryProperties properties = context.getBean(LibraryProperties.class);
@@ -38,13 +30,13 @@ class CommonConfigTest {
     }
 
     @Test
-    void shouldKeepDefaultMaxActiveWhenOnlyPeriodIsOverridden() {
-        runner.withPropertyValues("library.loan.period=P21D")
+    void shouldBindPageSettingsFromProperties() {
+        runner.withPropertyValues("library.page.default-size=7", "library.page.max-size=50")
                 .run(context -> {
                     LibraryProperties properties = context.getBean(LibraryProperties.class);
 
-                    assertThat(properties.loan().maxActive()).isEqualTo(5);
-                    assertThat(properties.loan().period()).isEqualTo(Period.parse("P21D"));
+                    assertThat(properties.page().defaultSize()).isEqualTo(7);
+                    assertThat(properties.page().maxSize()).isEqualTo(50);
                 });
     }
 

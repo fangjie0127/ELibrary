@@ -35,7 +35,19 @@ public final class Book {
                 int publishedYear,
                 String description,
                 int copyCount) {
-        if (copyCount < 1) {
+        this(id, title, author, isbn, category, publishedYear, description,
+                IntStream.rangeClosed(1, copyCount).mapToObj(BookCopy::new).toList());
+    }
+
+    private Book(UUID id,
+                 String title,
+                 String author,
+                 String isbn,
+                 String category,
+                 int publishedYear,
+                 String description,
+                 List<BookCopy> copies) {
+        if (copies.isEmpty()) {
             throw new IllegalArgumentException("A book needs at least one copy");
         }
         this.id = Objects.requireNonNull(id, "id");
@@ -45,9 +57,19 @@ public final class Book {
         this.category = Objects.requireNonNull(category, "category");
         this.publishedYear = publishedYear;
         this.description = description;
-        this.copies = List.copyOf(IntStream.rangeClosed(1, copyCount)
-                .mapToObj(BookCopy::new)
-                .toList());
+        this.copies = List.copyOf(copies);
+    }
+
+    /**
+     * Detached deep copy: same identity and metadata, its own copy objects with the same status.
+     *
+     * <p>Repositories store and return these, so the in-memory implementation behaves like a
+     * database — a change is only visible once it has been saved. Without that, a forgotten
+     * {@code save} stays invisible here and surfaces only after the switch to SQL.
+     */
+    public Book copy() {
+        return new Book(id, title, author, isbn, category, publishedYear, description,
+                copies.stream().map(BookCopy::copy).toList());
     }
 
     /**

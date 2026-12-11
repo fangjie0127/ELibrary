@@ -22,6 +22,12 @@ public final class BookCopy {
         this.status = CopyStatus.AVAILABLE;
     }
 
+    private BookCopy(BookCopy other) {
+        this.id = other.id;
+        this.copyNo = other.copyNo;
+        this.status = other.status;
+    }
+
     public UUID id() {
         return id;
     }
@@ -48,5 +54,13 @@ public final class BookCopy {
 
     void markAvailable() {
         this.status = CopyStatus.AVAILABLE;
+    }
+
+    /**
+     * Detached copy with the same identity and status. Used by the aggregate when it hands a
+     * snapshot to storage, so later in-memory mutation cannot leak into a stored record.
+     */
+    BookCopy copy() {
+        return new BookCopy(this);
     }
 }

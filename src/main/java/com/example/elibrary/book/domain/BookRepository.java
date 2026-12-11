@@ -43,6 +43,11 @@ public interface BookRepository {
 
     /**
      * Stores the book, replacing any earlier entry stored under the same id.
+     *
+     * <p>This is the only way a change reaches storage: the whole aggregate is written, copy statuses
+     * included, and implementations hand out detached instances rather than live references. A
+     * caller that mutates a book and does not save it therefore loses the change — deliberately, so
+     * the in-memory store behaves like the SQL store it will be replaced by.
      */
     void save(Book book);
 }
